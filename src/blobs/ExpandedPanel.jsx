@@ -95,13 +95,13 @@ export function ExpandedPanel({ project, panel, refs, closing, onClose, onFocusO
                         </div>
                     </div>
 
-                    {/* Close — inset past the squircle's curved corner */}
+                    {/* Close — top-right, inside the padding */}
                     <button
                         type="button"
                         aria-label="Close project"
                         onClick={onClose}
                         className="absolute rounded-full bg-obsidian/70 p-2 text-cream hover:text-accent-orange transition duration-200 ease-out cursor-pointer"
-                        style={{ top: pad, right: Math.round(pad * 1.6) }}
+                        style={{ top: Math.round(pad * 0.5), right: Math.round(pad * 0.5) }}
                     >
                         <FaTimes className="w-4 h-4" />
                     </button>

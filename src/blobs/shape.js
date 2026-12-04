@@ -1,7 +1,11 @@
 // Blob / squircle outline geometry. Pure functions, no DOM.
 
 export const POINT_COUNT = 64
-export const SQUIRCLE_EXPONENT = 5
+export const PANEL_POINT_COUNT = 96
+export const CORNER_EXPONENT = 4
+export const CORNER_RADIUS_MAX = 48
+
+const CORNER_POINTS = 8
 
 const HARMONICS = [2, 3, 4]
 const TAU = Math.PI * 2
@@ -41,48 +45,110 @@ export function blobRadius(wobble, theta, t) {
     return sum / max
 }
 
-// Distance from the center to the superellipse |x/a|^n + |y/b|^n = 1 along angle theta.
-export function squircleRadius(theta, a, b, n = SQUIRCLE_EXPONENT) {
-    return (Math.abs(Math.cos(theta) / a) ** n + Math.abs(Math.sin(theta) / b) ** n) ** (-1 / n)
+export function cornerRadius(w, h) {
+    return Math.min(CORNER_RADIUS_MAX, 0.08 * Math.min(w, h))
 }
 
-// `count` outline points in box coordinates (origin top-left), blending the wobbling blob (m = 0)
-// into the squircle inscribed in the w×h box (m = 1). Point i on both shapes shares the same angle.
-export function morphPoints(wobble, t, w, h, m, count = POINT_COUNT) {
-    const cx = w / 2
-    const cy = h / 2
-    const points = new Array(count)
-    for (let i = 0; i < count; i++) {
-        const theta = (i / count) * TAU
-        const cos = Math.cos(theta)
-        const sin = Math.sin(theta)
-        const r = blobRadius(wobble, theta, t)
-        const s = squircleRadius(theta, cx, cy)
-        const bx = cx + cx * r * cos
-        const by = cy + cy * r * sin
-        const sx = cx + s * cos
-        const sy = cy + s * sin
-        points[i] = [lerp(bx, sx, m), lerp(by, sy, m)]
+// Outline of a w×h rectangle centered on the origin with flat edges and smooth (superelliptic,
+// exponent CORNER_EXPONENT) corners of radius r. Points run in increasing angle from the middle of
+// the right edge; every corner gets CORNER_POINTS so it stays round, the edges share the rest.
+export function roundedRectPoints(w, h, r = cornerRadius(w, h), count = PANEL_POINT_COUNT) {
+    const a = w / 2
+    const b = h / 2
+    const ex = a - r
+    const ey = b - r
+    const e = 2 / CORNER_EXPONENT
+    const line = (x0, y0, x1, y1) => (u) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * u]
+    const corner = (cx, cy, start) => (u) => {
+        const psi = start + (u * Math.PI) / 2
+        const c = Math.cos(psi)
+        const s = Math.sin(psi)
+        return [cx + r * Math.sign(c) * Math.abs(c) ** e, cy + r * Math.sign(s) * Math.abs(s) ** e]
+    }
+    const segments = [
+        { len: ey, at: line(a, 0, a, ey) },
+        { at: corner(ex, ey, 0) },
+        { len: 2 * ex, at: line(ex, b, -ex, b) },
+        { at: corner(-ex, ey, Math.PI / 2) },
+        { len: 2 * ey, at: line(-a, ey, -a, -ey) },
+        { at: corner(-ex, -ey, Math.PI) },
+        { len: 2 * ex, at: line(-ex, -b, ex, -b) },
+        { at: corner(ex, -ey, (3 * Math.PI) / 2) },
+        { len: ey, at: line(a, -ey, a, 0) },
+    ]
+
+    // Share the edge budget by length (largest remainders first) so the total is exactly `count`.
+    const edges = segments.filter((seg) => seg.len !== undefined)
+    const budget = count - 4 * CORNER_POINTS
+    const total = edges.reduce((sum, seg) => sum + seg.len, 0) || 1
+    edges.forEach((seg) => { seg.exact = (budget * seg.len) / total; seg.n = Math.floor(seg.exact) })
+    let left = budget - edges.reduce((sum, seg) => sum + seg.n, 0)
+    for (const seg of [...edges].sort((p, q) => (q.exact - q.n) - (p.exact - p.n))) {
+        if (left-- <= 0) break
+        seg.n++
+    }
+
+    const points = []
+    for (const seg of segments) {
+        const n = seg.len === undefined ? CORNER_POINTS : seg.n
+        for (let k = 0; k < n; k++) points.push(seg.at(k / n))
     }
     return points
 }
 
+// Outline points in box coordinates (origin top-left), blending the wobbling blob (m = 0) into the
+// rounded rectangle filling the w×h box (m = 1). Each pair shares a ray in box-normalized space, so
+// the blend moves points straight in or out. A pure blob (m = 0) uses `count` evenly spaced angles.
+export function morphPoints(wobble, t, w, h, m, count = POINT_COUNT) {
+    const a = w / 2
+    const b = h / 2
+    const blobPoint = (phi) => {
+        const r = blobRadius(wobble, phi, t)
+        return [a * r * Math.cos(phi), b * r * Math.sin(phi)]
+    }
+
+    if (m <= 0) {
+        return Array.from({ length: count }, (_, i) => {
+            const [x, y] = blobPoint((i / count) * TAU)
+            return [a + x, b + y]
+        })
+    }
+
+    return roundedRectPoints(w, h).map(([rx, ry]) => {
+        const [bx, by] = blobPoint(Math.atan2(ry / b, rx / a))
+        return [a + lerp(bx, rx, m), b + lerp(by, ry, m)]
+    })
+}
+
 const fmt = (v) => Math.round(v * 10) / 10
 
-// Closed Catmull-Rom spline through the points, emitted as cubic Béziers.
+// Smooth closed path through the points as cubic Béziers. The tangent at each point follows its
+// neighbours (as in Catmull-Rom), but each handle is a third of its own segment's length, so long
+// flat runs next to tight corners never overshoot.
 export function pointsToPath(points) {
     const n = points.length
+    const tangent = (i) => {
+        const prev = points[(i - 1 + n) % n]
+        const next = points[(i + 1) % n]
+        const dx = next[0] - prev[0]
+        const dy = next[1] - prev[1]
+        const len = Math.hypot(dx, dy) || 1
+        return [dx / len, dy / len]
+    }
+
     let d = `M ${fmt(points[0][0])} ${fmt(points[0][1])}`
+    let t1 = tangent(0)
     for (let i = 0; i < n; i++) {
-        const p0 = points[(i - 1 + n) % n]
         const p1 = points[i]
         const p2 = points[(i + 1) % n]
-        const p3 = points[(i + 2) % n]
-        const c1x = p1[0] + (p2[0] - p0[0]) / 6
-        const c1y = p1[1] + (p2[1] - p0[1]) / 6
-        const c2x = p2[0] - (p3[0] - p1[0]) / 6
-        const c2y = p2[1] - (p3[1] - p1[1]) / 6
+        const t2 = tangent((i + 1) % n)
+        const handle = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 3
+        const c1x = p1[0] + t1[0] * handle
+        const c1y = p1[1] + t1[1] * handle
+        const c2x = p2[0] - t2[0] * handle
+        const c2y = p2[1] - t2[1] * handle
         d += ` C ${fmt(c1x)} ${fmt(c1y)} ${fmt(c2x)} ${fmt(c2y)} ${fmt(p2[0])} ${fmt(p2[1])}`
+        t1 = t2
     }
     return d + ' Z'
 }

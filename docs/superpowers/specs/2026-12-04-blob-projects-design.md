@@ -87,11 +87,14 @@ The outline is described by **N = 64 points** at evenly spaced angles θᵢ arou
   Amplitudes are about 0.04–0.08 and angular speeds are slow, so a full wobble cycle takes several
   seconds. Each blob gets its own random phases φₖ and speeds ωₖ (seeded per project so the shapes are
   stable across re-renders).
-- **Squircle:** the superellipse |x/a|ⁿ + |y/b|ⁿ = 1 with **n ≈ 5**, where a and b are half the panel's
-  width and height. Each angle θᵢ is sampled at the same index, so point i on the blob always corresponds to
-  point i on the squircle. Ray–superellipse intersection: r(θ) = (|cosθ/a|ⁿ + |sinθ/b|ⁿ)^(−1/n).
-- **Morph:** pointᵢ = lerp(blobᵢ, squircleᵢ, m), where **m ∈ [0, 1]** is a spring value (0 = blob,
-  1 = squircle). The blob keeps wobbling during the morph, so the wobble fades in and out with it.
+- **Open shape (revised 2026-12-04 after Hutch saw it):** the full n = 5 superellipse made the panel's edges
+  visibly bulge, which looked wrong. The open shape is now a **rounded rectangle with flat edges and
+  smooth corners**. Each corner is a superelliptic quadrant (exponent 4) with radius min(48 px, 8% of the
+  shorter side). The outline uses 96 points, with 8 per corner, and the edges share the rest by length.
+- **Morph:** each rectangle point is paired with the blob point on the same ray (in box-normalized space).
+  Then pointᵢ = lerp(blobᵢ, rectᵢ, m), where **m ∈ [0, 1]** is a spring value (0 = blob, 1 = open panel).
+  The blob keeps wobbling during the morph, so the wobble fades in and out with it. A pure blob (m = 0)
+  uses 64 evenly spaced angles.
 - **Rendering:** each frame, build a smooth closed path through the points (Catmull-Rom converted to
   cubic Béziers, or a quadratic-midpoint path) in the element's own pixel coordinates. Apply it as
   `clip-path: path('…')` on the blob element, which contains the media and the content. Write it directly
