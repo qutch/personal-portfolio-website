@@ -108,6 +108,13 @@ The outline is described by **N = 64 points** at evenly spaced angles θᵢ arou
 - Each blob has a position and a slow velocity (about 15–35 px/s with a random heading). It bounces softly
   off the field's inner edges, using padding so blobs never cross the edge. A gentle push between blob
   centers keeps them from overlapping much, but no hard collisions are required.
+- **Tethered cluster (revised 2026-12-04 after Hutch's feedback):** blobs no longer roam the whole field.
+  Each one is tethered to its own anchor near the middle: one anchor at the center and the rest on a ring
+  inside a central ellipse (26% × 30% of the field, or 32% × 36% on portrait screens).
+  - A spring-like pull bends each blob's constant-speed drift into lazy loops of 10–20% of its size.
+  - A slow wander keeps the loops irregular.
+  - A hard leash at 0.6× the blob's size means no blob ever floats away.
+  - The loops tighten to about 30% while the cursor is in the field.
 - Resting diameter is about **170–240 px** on desktop, varied per blob with a mild random spread (not
   ordered by project). Positions are seeded so the initial layout is spread out with little overlap.
 - **Cursor inside the field:** drift speed eases down to about 30% so blobs don't slide out from under the
