@@ -24,6 +24,14 @@ test('a mouse-opened panel closes after 150 ms outside the zone; touch ignores t
   assert.equal(run([{ type: 'open', index: 3, by: 'touch' }, tick(100), tick(1000)]).phase, 'open')
 })
 
+test('ticks during the collapse do not re-arm the closing blob', () => {
+  // The hidden field blob drifts away from the cursor while the twin collapses; it must stay locked
+  // until the pointer leaves it after it is visible again.
+  const closing = run([tick(200), tick(350)], openByHover())
+  const settled = run([tick(400, null), tick(500, null), { type: 'closeSettled' }], closing)
+  assert.equal(run([move(900, 2), tick(1060, 2)], settled).phase, 'idle')
+})
+
 test('a just-closed blob cannot reopen until the pointer leaves it', () => {
   const settled = run([{ type: 'close' }, { type: 'closeSettled' }], openByHover())
   assert.equal(settled.phase, 'idle')

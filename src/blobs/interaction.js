@@ -40,7 +40,9 @@ export function reduce(state, event) {
 
         case 'tick': {
             const { time, overIndex, inZone } = event
-            const s = rearm(state, overIndex)
+            // Only re-arm once the field is back to normal: while open or collapsing, the hidden
+            // blob drifting away from the cursor must not lift its lockout.
+            const s = state.phase === 'idle' ? rearm(state, overIndex) : state
 
             if (s.phase === 'idle' && s.pending) {
                 if (overIndex !== s.pending.index) return { ...s, pending: null }

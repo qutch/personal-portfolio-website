@@ -58,3 +58,9 @@ export function smoothstep(e0, e1, x) {
     const t = clamp((x - e0) / (e1 - e0), 0, 1)
     return t * t * (3 - 2 * t)
 }
+
+// A backdrop click closes the panel, except for a mouse-opened panel when the click lands in its
+// hover zone (e.g. the user clicks the blob they just hovered while it is still travelling).
+export function backdropClickCloses(openedBy, point, restCircle, panelRect) {
+    return !(openedBy === 'mouse' && inOpenZone(point, restCircle, panelRect))
+}

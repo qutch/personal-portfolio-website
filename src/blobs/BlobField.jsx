@@ -3,7 +3,7 @@ import { animate, useMotionValue, useReducedMotion } from "framer-motion"
 
 import { createWobble, morphPoints, pointsToPath } from "./shape.js"
 import { initBlobs, stepBlobs, approach } from "./drift.js"
-import { LG_BREAKPOINT, HIT_SCALE, restSizes, panelSize, frameAt, hitIndex, inOpenZone, isRealMove, smoothstep } from "./layout.js"
+import { LG_BREAKPOINT, HIT_SCALE, restSizes, panelSize, frameAt, hitIndex, inOpenZone, isRealMove, smoothstep, backdropClickCloses } from "./layout.js"
 import { initialState, reduce } from "./interaction.js"
 import { BlobFace } from "./BlobFace.jsx"
 import { ExpandedPanel } from "./ExpandedPanel.jsx"
@@ -179,12 +179,15 @@ export function BlobField({ projects }) {
         const measure = () => {
             fieldSize.current = { width: el.clientWidth, height: el.clientHeight }
             const desktop = window.innerWidth >= LG_BREAKPOINT
-            if (!blobs.current) {
-                blobs.current = initBlobs(restSizes(count, window.innerWidth, SEED), fieldSize.current, SEED)
-            } else if (desktop !== desktopLayout.current) {
-                const sizes = restSizes(count, window.innerWidth, SEED)
+            const sizes = !blobs.current || desktop !== desktopLayout.current
+                ? restSizes(count, window.innerWidth, SEED)
+                : blobs.current.map((b) => b.size)
+            if (!blobs.current || reducedRef.current) {
+                // Reduced motion never drifts (so never re-clamps): re-seat the still layout instead.
+                blobs.current = initBlobs(sizes, fieldSize.current, SEED)
+            } else {
                 blobs.current.forEach((b, i) => { b.size = sizes[i] })
-                stepBlobs(blobs.current, 0, fieldSize.current, speedScale.current)
+                stepBlobs(blobs.current, 0, fieldSize.current, speedScale.current) // clamp into the new bounds
             }
             desktopLayout.current = desktop
             paintBlobs(0, true)
@@ -291,6 +294,14 @@ export function BlobField({ projects }) {
         renderTwin(fieldRef.current.getBoundingClientRect(), performance.now())
     }, [ui.phase, ui.index, panel, renderTwin])
 
+    const onBackdropClick = (e) => {
+        const info = openInfo.current
+        if (!info) return
+        const { w, h } = panelRef.current
+        const panelRect = { left: (window.innerWidth - w) / 2, top: (window.innerHeight - h) / 2, width: w, height: h }
+        if (backdropClickCloses(info.by, { x: e.clientX, y: e.clientY }, info.restCircle, panelRect)) close()
+    }
+
     const onBlobClick = (e, index) => {
         const by = e.detail === 0 ? "keyboard" : lastPointerType.current === "touch" ? "touch" : "mouse"
         dispatch({ type: "open", index, by })
@@ -309,7 +320,7 @@ export function BlobField({ projects }) {
 
     return (
         <>
-            <div ref={fieldRef} className="relative w-full h-svh lg:min-h-[640px] overflow-hidden">
+            <div ref={fieldRef} className="relative w-full h-svh lg:min-h-[640px] overflow-clip">
                 {projects.map((project, i) => (
                     <button
                         key={project.title}
@@ -338,6 +349,7 @@ export function BlobField({ projects }) {
                     refs={{ backdrop: backdropRef, box: boxRef, face: faceRef, content: contentRef }}
                     closing={ui.phase === "closing"}
                     onClose={close}
+                    onBackdropClick={onBackdropClick}
                     onFocusOut={onPanelFocusOut}
                 />
             )}

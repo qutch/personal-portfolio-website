@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { panelSize, frameAt, inOpenZone, isRealMove } from './layout.js'
+import { panelSize, frameAt, inOpenZone, isRealMove, backdropClickCloses } from './layout.js'
 
 test('panelSize is 76% on desktop and 90vw × 80vh on mobile', () => {
   assert.deepEqual(panelSize(1440, 900), { w: 1094, h: 684 })
@@ -20,6 +20,14 @@ test('inOpenZone counts the frozen rest circle as inside, even outside the panel
   assert.equal(inOpenZone({ x: 70, y: 50 }, rest, panel), true)
   assert.equal(inOpenZone({ x: 1400, y: 880 }, rest, panel), false)
   assert.equal(inOpenZone(null, rest, panel), false)
+})
+
+test('a backdrop click inside the hover zone does not close a mouse-opened panel', () => {
+  const panel = { left: 173, top: 108, width: 1094, height: 684 }, rest = { x: 60, y: 60, r: 90 }
+  assert.equal(backdropClickCloses('mouse', { x: 70, y: 50 }, rest, panel), false) // in the rest circle
+  assert.equal(backdropClickCloses('mouse', { x: 300, y: 300 }, rest, panel), false) // panel still growing
+  assert.equal(backdropClickCloses('mouse', { x: 1400, y: 880 }, rest, panel), true)
+  assert.equal(backdropClickCloses('touch', { x: 70, y: 50 }, rest, panel), true)
 })
 
 test('isRealMove ignores zero and sub-pixel pointer moves', () => {

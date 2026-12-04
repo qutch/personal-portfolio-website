@@ -6,7 +6,7 @@ import { BlobFace } from "./BlobFace.jsx"
 
 // The open project: a dimming backdrop plus the "twin" box that BlobField morphs every frame.
 // The content layer is laid out once at full panel size so it never reflows while the box resizes.
-export function ExpandedPanel({ project, panel, refs, closing, onClose, onFocusOut }) {
+export function ExpandedPanel({ project, panel, refs, closing, onClose, onBackdropClick, onFocusOut }) {
     const videoRef = useRef(null)
 
     useEffect(() => {
@@ -24,7 +24,7 @@ export function ExpandedPanel({ project, panel, refs, closing, onClose, onFocusO
                 ref={refs.backdrop}
                 className="fixed inset-0 z-40 bg-obsidian/40"
                 style={{ opacity: 0 }}
-                onClick={onClose}
+                onClick={onBackdropClick}
             />
             <div
                 ref={refs.box}
