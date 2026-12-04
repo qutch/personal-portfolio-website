@@ -31,7 +31,7 @@ export function ExpandedPanel({ project, panel, refs, closing, onClose, onFocusO
                 role="dialog"
                 aria-label={project.title}
                 onBlur={onFocusOut}
-                className="fixed left-0 top-0 z-50 overflow-hidden bg-card will-change-transform"
+                className="fixed left-0 top-0 z-50 overflow-hidden bg-asphalt will-change-transform"
                 style={{ opacity: 0 }}
             >
                 <div ref={refs.face} className="absolute inset-0">
