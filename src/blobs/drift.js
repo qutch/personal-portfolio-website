@@ -5,36 +5,55 @@ export const FIELD_PADDING = 16
 export const SPEED_RANGE = [15, 35]
 export const MAX_DT = 0.05
 
-const SEPARATION = 1.05
-const PUSH = 40
+// Blob centers gather inside a central ellipse spanning these fractions of the field
+// (a little roomier on tall, phone-shaped fields where the width is the limit).
+export const CLUSTER_RX = 0.26
+export const CLUSTER_RY = 0.3
+const PORTRAIT_RX = 0.32
+const PORTRAIT_RY = 0.36
 
-// Spread blobs over a grid of cells (one blob per cell) so the first layout has no overlap.
+const SEPARATION = 1.05
+const PUSH = 120
+const STEER = 300
+const RESOLVE = 3 // fraction of remaining overlap removed per second, by moving the pair apart
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5))
+
+export function clusterEllipse(field) {
+    const portrait = field.width < field.height
+    return {
+        cx: field.width / 2,
+        cy: field.height / 2,
+        rx: field.width * (portrait ? PORTRAIT_RX : CLUSTER_RX),
+        ry: field.height * (portrait ? PORTRAIT_RY : CLUSTER_RY),
+    }
+}
+
+const clampToWalls = (b, field) => {
+    const r = b.size / 2
+    const minX = FIELD_PADDING + r
+    const maxX = Math.max(minX, field.width - FIELD_PADDING - r)
+    const minY = FIELD_PADDING + r
+    const maxY = Math.max(minY, field.height - FIELD_PADDING - r)
+    b.x = Math.min(Math.max(b.x, minX), maxX)
+    b.y = Math.min(Math.max(b.y, minY), maxY)
+}
+
+// Seed blobs on a sunflower spiral inside the central cluster ellipse. Any initial overlap is
+// eased apart by the separation steering within the first moments of drift.
 export function initBlobs(sizes, field, seed) {
     const rand = seededRandom(seed)
     const n = sizes.length
-    const usableW = Math.max(field.width - FIELD_PADDING * 2, 1)
-    const usableH = Math.max(field.height - FIELD_PADDING * 2, 1)
-    const cols = Math.max(1, Math.ceil(Math.sqrt((n * usableW) / usableH)))
-    const rows = Math.ceil(n / cols)
-    const cellW = usableW / cols
-    const cellH = usableH / rows
-
-    const cells = []
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push([c, r])
-    for (let i = cells.length - 1; i > 0; i--) {
-        const j = Math.floor(rand() * (i + 1))
-        ;[cells[i], cells[j]] = [cells[j], cells[i]]
-    }
+    const c = clusterEllipse(field)
+    const spin = rand() * Math.PI * 2
 
     return sizes.map((size, i) => {
-        const [c, r] = cells[i]
-        const jitterX = Math.max(0, cellW - size) / 2
-        const jitterY = Math.max(0, cellH - size) / 2
-        const x = FIELD_PADDING + cellW * (c + 0.5) + (rand() * 2 - 1) * jitterX
-        const y = FIELD_PADDING + cellH * (r + 0.5) + (rand() * 2 - 1) * jitterY
+        const rho = 0.95 * Math.sqrt((i + 0.5) / n)
+        const theta = spin + i * GOLDEN_ANGLE
+        const blob = { x: c.cx + c.rx * rho * Math.cos(theta), y: c.cy + c.ry * rho * Math.sin(theta), size }
+        clampToWalls(blob, field)
         const heading = rand() * Math.PI * 2
         const speed = SPEED_RANGE[0] + (SPEED_RANGE[1] - SPEED_RANGE[0]) * rand()
-        return { x, y, vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed, size, speed }
+        return { ...blob, vx: Math.cos(heading) * speed, vy: Math.sin(heading) * speed, speed }
     })
 }
 
@@ -59,7 +78,32 @@ export function stepBlobs(blobs, dt, field, speedScale) {
             a.vy -= uy * dv
             b.vx += ux * dv
             b.vy += uy * dv
+            // Also ease the pair apart directly so a crowded cluster never piles up.
+            const shift = ((threshold - dist) / 2) * Math.min(1, RESOLVE * dt)
+            a.x -= ux * shift
+            a.y -= uy * shift
+            b.x += ux * shift
+            b.y += uy * shift
         }
+    }
+
+    // Blobs that wander past the cluster ellipse are steered back toward the middle.
+    const c = clusterEllipse(field)
+    for (const b of blobs) {
+        const d = Math.hypot((b.x - c.cx) / c.rx, (b.y - c.cy) / c.ry)
+        if (d <= 1) continue
+        const dx = c.cx - b.x
+        const dy = c.cy - b.y
+        const len = Math.hypot(dx, dy) || 1
+        const dv = STEER * (d - 1) * dt
+        // Far strays (pushed out by a crowded middle) are also eased back in directly.
+        if (d > 1.2) {
+            const k = (1 - 1.2 / d) * Math.min(1, RESOLVE * dt)
+            b.x += (c.cx - b.x) * k
+            b.y += (c.cy - b.y) * k
+        }
+        b.vx += (dx / len) * dv
+        b.vy += (dy / len) * dv
     }
 
     for (const b of blobs) {

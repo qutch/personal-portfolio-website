@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FIELD_PADDING, MAX_DT, initBlobs, stepBlobs } from './drift.js'
+import { FIELD_PADDING, MAX_DT, initBlobs, stepBlobs, clusterEllipse } from './drift.js'
 
 const DESKTOP = { width: 1440, height: 900 }, MOBILE = { width: 390, height: 844 }
 const DESKTOP_SIZES = [240, 200, 180, 220, 170, 210, 190], MOBILE_SIZES = [150, 120, 110, 140, 130, 115, 145]
@@ -10,13 +10,28 @@ const assertInside = (b, f) => {
   assert.ok(b.y >= FIELD_PADDING + r - 1e-6 && b.y <= f.height - FIELD_PADDING - r + 1e-6, `y=${b.y}`)
 }
 
+const ellipseDistance = (b, f) => {
+  const c = clusterEllipse(f)
+  return Math.hypot((b.x - c.cx) / c.rx, (b.y - c.cy) / c.ry)
+}
+
 for (const [name, field, sizes] of [['desktop', DESKTOP, DESKTOP_SIZES], ['mobile', MOBILE, MOBILE_SIZES]]) {
-  test(`initBlobs (${name}) places every blob inside the field with no overlap`, () => {
+  test(`initBlobs (${name}) starts every blob inside the field and the central cluster`, () => {
     const blobs = initBlobs(sizes, field, 11)
     blobs.forEach((b) => assertInside(b, field))
-    for (let i = 0; i < 7; i++) for (let j = i + 1; j < 7; j++) {
-      const d = Math.hypot(blobs[i].x - blobs[j].x, blobs[i].y - blobs[j].y)
-      assert.ok(d >= (blobs[i].size + blobs[j].size) / 2, `blobs ${i},${j} overlap`)
+    blobs.forEach((b) => assert.ok(ellipseDistance(b, field) <= 1, `d=${ellipseDistance(b, field)}`))
+  })
+
+  test(`blobs (${name}) stay clustered around the center without piling up`, () => {
+    const blobs = initBlobs(sizes, field, 11)
+    for (let i = 0; i < 3600; i++) {
+      stepBlobs(blobs, 1 / 60, field, 1)
+      if (i < 300) continue // let the first five seconds settle any initial overlap
+      blobs.forEach((b) => assert.ok(ellipseDistance(b, field) <= 1.4, `blob strayed: d=${ellipseDistance(b, field)}`))
+      for (let p = 0; p < 7; p++) for (let q = p + 1; q < 7; q++) {
+        const d = Math.hypot(blobs[p].x - blobs[q].x, blobs[p].y - blobs[q].y)
+        assert.ok(d >= 0.6 * (blobs[p].size + blobs[q].size) / 2, `blobs ${p},${q} piled up at step ${i}`)
+      }
     }
   })
 }
