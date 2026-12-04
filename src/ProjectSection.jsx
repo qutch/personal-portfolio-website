@@ -1,7 +1,8 @@
 import { RiFirebaseFill } from "react-icons/ri";
 import { GrSwift } from "react-icons/gr";
-import { SiPython, SiGodotengine, SiFastapi, SiSwift, SiApple, SiElectron } from "react-icons/si";
-import { FaExternalLinkAlt } from "react-icons/fa";
+import { SiPython, SiGodotengine, SiFastapi, SiSwift, SiApple, SiElectron, SiUnity, SiLangchain, SiReact } from "react-icons/si";
+import { TbBrandCSharp } from "react-icons/tb";
+import { FaExternalLinkAlt, FaYoutube } from "react-icons/fa";
 
 import { useRef, useState, useEffect } from "react";
 import { motion } from "framer-motion";
@@ -11,6 +12,8 @@ import verletDemo from "./assets/verlet_demo.mp4"
 import repImprov from "./assets/rep_improv.jpg"
 import findlyDemo from "./assets/findly_demo.mp4"
 import claudePeek from "./assets/claudepeek.png"
+import cookieFortuneDemo from "./assets/cookie_fortune_demo.mp4"
+import patchwork from "./assets/patchwork.jpg"
 
 const MEDIA_HEIGHT = 420;
 
@@ -25,6 +28,28 @@ export function ProjectSection() {
 
     const projects = {
         project0: {
+            title: "cookie fortune",
+            logos: [SiUnity, TbBrandCSharp],
+            descriptions: [
+                "3D physics game built solo for the Unity Game Jam 2026. Placed 39th of 890 teams (top 5%).",
+                "Event-driven game loop and upgrade economy, with a custom editor tool that procedurally generates debris meshes for physics particles.",
+            ],
+            link: "https://itch.io/jam/official-unity-game-jam-2026/rate/5358668",
+            media: { type: 'video', src: cookieFortuneDemo }
+        },
+        project1: {
+            title: "patchwork",
+            logos: [SiPython, SiFastapi, SiLangchain, SiReact],
+            descriptions: [
+                "Turns browser demonstrations into versioned Python integration pipelines, so production runs make zero LLM calls per record.",
+                "LangGraph multi-agent system with 6 specialized subagents and human approval steps; drift checks quarantine breaking changes and propose tested repairs.",
+                "60/60 accuracy on real job postings across 5 ATS platforms at ~0.7s per posting.",
+            ],
+            link: "https://github.com/qutch/Patchwork",
+            demo: "https://www.youtube.com/watch?v=pDpsk7Wl44A",
+            media: { type: 'image', src: patchwork }
+        },
+        project2: {
             title: "claudepeek",
             logos: [SiSwift, SiApple],
             descriptions: [
@@ -34,7 +59,7 @@ export function ProjectSection() {
             link: "https://github.com/qutch",
             media: { type: 'image', src: claudePeek }
         },
-        project1: {
+        project3: {
             title: "rep improv",
             logos: [SiPython],
             descriptions: [
@@ -44,7 +69,7 @@ export function ProjectSection() {
             link: "https://github.com/Hiro11411/RepImprov",
             media: { type: 'image', src: repImprov }
         },
-        project2: {
+        project4: {
             title: "findly",
             logos: [SiElectron, SiPython, SiFastapi],
             descriptions: [
@@ -55,7 +80,7 @@ export function ProjectSection() {
             link: "https://github.com/qutch/findly",
             media: { type: 'video', src: findlyDemo }
         },
-        project3: {
+        project5: {
             title: "astro raiders",
             logos: [SiGodotengine],
             descriptions: [
@@ -66,7 +91,7 @@ export function ProjectSection() {
             link: "https://htquartz.itch.io/astro-raider",
             media: { type: 'image', src: astroRaider }
         },
-        project4: {
+        project6: {
             title: "verlet integration",
             logos: [SiPython],
             descriptions: [
@@ -154,6 +179,7 @@ export function ProjectSection() {
                                 logos={project.logos}
                                 descriptions={project.descriptions}
                                 link={project.link}
+                                demo={project.demo}
                                 isActive={activeIndex === i}
                             />
                         </motion.div>
@@ -180,6 +206,7 @@ export function ProjectSection() {
                             logos={project.logos}
                             descriptions={project.descriptions}
                             link={project.link}
+                            demo={project.demo}
                             media={project.media}
                         />
                     </motion.div>
@@ -190,7 +217,7 @@ export function ProjectSection() {
 }
 
 
-function ProjectCard({ title, logos, descriptions, link, isActive = false }) {
+function ProjectCard({ title, logos, descriptions, link, demo, isActive = false }) {
     const logoClass = "w-auto h-9 text-custom-gray hover:text-accent-orange transition duration-200 ease-out"
 
     return (
@@ -222,16 +249,23 @@ function ProjectCard({ title, logos, descriptions, link, isActive = false }) {
                 ))}
             </ul>
 
-            {/* Link */}
-            <a href={link} target="_blank" className="mt-6 self-end">
-                <FaExternalLinkAlt className="w-6 h-auto text-cream hover:text-accent-orange transition duration-200 ease-out" />
-            </a>
+            {/* Links */}
+            <div className="mt-6 self-end flex flex-row items-center gap-5">
+                {demo && (
+                    <a href={demo} target="_blank" aria-label={`${title} demo video`}>
+                        <FaYoutube className="w-7 h-auto text-cream hover:text-accent-orange transition duration-200 ease-out" />
+                    </a>
+                )}
+                <a href={link} target="_blank" aria-label={title}>
+                    <FaExternalLinkAlt className="w-6 h-auto text-cream hover:text-accent-orange transition duration-200 ease-out" />
+                </a>
+            </div>
         </div>
     )
 }
 
 
-function ProjectCardWithMedia({ title, logos, descriptions, link, media }) {
+function ProjectCardWithMedia({ title, logos, descriptions, link, demo, media }) {
     const logoClass = "w-auto h-9 text-custom-gray hover:text-accent-orange transition duration-200 ease-out"
 
     return (
@@ -271,9 +305,16 @@ function ProjectCardWithMedia({ title, logos, descriptions, link, media }) {
                     ))}
                 </ul>
 
-                <a href={link} target="_blank" className="mt-5 self-end">
-                    <FaExternalLinkAlt className="w-5 h-auto text-cream hover:text-accent-orange transition duration-200 ease-out" />
-                </a>
+                <div className="mt-5 self-end flex flex-row items-center gap-5">
+                    {demo && (
+                        <a href={demo} target="_blank" aria-label={`${title} demo video`}>
+                            <FaYoutube className="w-6 h-auto text-cream hover:text-accent-orange transition duration-200 ease-out" />
+                        </a>
+                    )}
+                    <a href={link} target="_blank" aria-label={title}>
+                        <FaExternalLinkAlt className="w-5 h-auto text-cream hover:text-accent-orange transition duration-200 ease-out" />
+                    </a>
+                </div>
             </div>
         </div>
     )
