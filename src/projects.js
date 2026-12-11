@@ -17,7 +17,7 @@ export const projects = [
         title: "cookie fortune",
         logos: [SiUnity, TbBrandCSharp],
         descriptions: [
-            "3D physics game built solo for the Unity Game Jam 2026. Placed 39th of 890 teams (top 5%).",
+            "3D physics game built by a team of 3 for the Unity Game Jam 2026, where I led programming. Ranked 39th/878 in community rankings and 18th/265 in Best Student Game category.",
             "Event-driven game loop and upgrade economy, with a custom editor tool that procedurally generates debris meshes for physics particles.",
         ],
         link: "https://itch.io/jam/official-unity-game-jam-2026/rate/5358668",
